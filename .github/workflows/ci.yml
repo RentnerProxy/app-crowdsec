@@ -1,0 +1,35 @@
+name: CI
+
+on:
+    pull_request:
+    push:
+        branches: [main]
+
+permissions:
+    contents: read
+
+jobs:
+    rust:
+        name: Rust (${{ matrix.runner }})
+        runs-on: ${{ matrix.runner }}
+        timeout-minutes: 15
+        strategy:
+            fail-fast: false
+            matrix:
+                runner: [ubuntu-24.04, ubuntu-24.04-arm]
+        steps:
+            - name: Check out the exact source revision
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  ref: ${{ github.event.pull_request.head.sha || github.sha }}
+                  persist-credentials: false
+            - run: rustup toolchain install 1.100.0 --profile minimal --component rustfmt,clippy
+            - name: Check formatting
+              working-directory: core
+              run: cargo +1.100.0 fmt --all -- --check
+            - name: Lint
+              working-directory: core
+              run: cargo +1.100.0 clippy --locked --all-targets -- -D warnings
+            - name: Test scoped CrowdSec batches and decision handling
+              working-directory: core
+              run: cargo +1.100.0 test --locked
